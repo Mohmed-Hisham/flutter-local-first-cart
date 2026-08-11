@@ -1,34 +1,28 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/state/async_state.dart';
 import '../../domain/product.dart';
-
-enum ProductsStatus { initial, loading, success, failure }
 
 class ProductsState extends Equatable {
   const ProductsState({
-    this.status = ProductsStatus.initial,
-    this.products = const [],
-    this.errorMessage,
+    this.productsState = const AsyncState<List<Product>>.initial(),
   });
 
-  final ProductsStatus status;
-  final List<Product> products;
-  final String? errorMessage;
+  final AsyncState<List<Product>> productsState;
 
-  bool get isEmpty => status == ProductsStatus.success && products.isEmpty;
+  /// Convenience accessor — the catalog, or empty before the first load.
+  List<Product> get products => productsState.data ?? const [];
 
-  ProductsState copyWith({
-    ProductsStatus? status,
-    List<Product>? products,
-    String? errorMessage,
-  }) {
-    return ProductsState(
-      status: status ?? this.status,
-      products: products ?? this.products,
-      errorMessage: errorMessage,
-    );
+  /// True once a load has settled with an empty catalog.
+  bool get isEmpty => productsState.isSuccess && products.isEmpty;
+
+  /// True when the catalog is usable — reorder checks this before planning.
+  bool get isLoaded => productsState.isSuccess;
+
+  ProductsState copyWith({AsyncState<List<Product>>? productsState}) {
+    return ProductsState(productsState: productsState ?? this.productsState);
   }
 
   @override
-  List<Object?> get props => [status, products, errorMessage];
+  List<Object?> get props => [productsState];
 }

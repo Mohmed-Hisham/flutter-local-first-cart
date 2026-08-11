@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/utils/app_constants.dart';
+import '../../../../core/utils/extensions.dart';
 import '../../../../core/utils/money.dart';
 import '../../../../core/widgets/product_thumbnail.dart';
 import '../../domain/cart_item.dart';
@@ -11,6 +13,7 @@ class CartItemTile extends StatelessWidget {
     required this.onIncrement,
     required this.onDecrement,
     required this.onRemove,
+    required this.onEditQuantity,
   });
 
   final CartItem item;
@@ -18,9 +21,12 @@ class CartItemTile extends StatelessWidget {
   final VoidCallback onDecrement;
   final VoidCallback onRemove;
 
+  /// Tapping the quantity opens a field for typing an exact amount.
+  final VoidCallback onEditQuantity;
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = context.theme;
     final atStockCeiling = item.quantity >= item.knownStock;
 
     return Card(
@@ -29,7 +35,10 @@ class CartItemTile extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ProductThumbnail(icon: item.icon, size: 52),
+            ProductThumbnail(
+              icon: item.icon,
+              size: AppConstants.thumbnailMedium,
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -68,6 +77,7 @@ class CartItemTile extends StatelessWidget {
                         canIncrement: !atStockCeiling,
                         onIncrement: onIncrement,
                         onDecrement: onDecrement,
+                        onEditQuantity: onEditQuantity,
                       ),
                       Text(
                         formatCents(item.lineTotalCents),
@@ -101,12 +111,14 @@ class _QuantityStepper extends StatelessWidget {
     required this.canIncrement,
     required this.onIncrement,
     required this.onDecrement,
+    required this.onEditQuantity,
   });
 
   final int quantity;
   final bool canIncrement;
   final VoidCallback onIncrement;
   final VoidCallback onDecrement;
+  final VoidCallback onEditQuantity;
 
   @override
   Widget build(BuildContext context) {
@@ -126,12 +138,18 @@ class _QuantityStepper extends StatelessWidget {
             onPressed: onDecrement,
             semanticLabel: quantity == 1 ? 'Remove item' : 'Decrease quantity',
           ),
-          SizedBox(
-            width: 32,
-            child: Text(
-              '$quantity',
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleSmall,
+          Tooltip(
+            message: 'Set quantity',
+            child: InkWell(
+              onTap: onEditQuantity,
+              borderRadius: BorderRadius.circular(6),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: Center(
+                  child: Text('$quantity', style: context.textTheme.titleSmall),
+                ),
+              ),
             ),
           ),
           _StepperButton(

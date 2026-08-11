@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../di/injector.dart';
+import '../../../core/di/service_locator.dart';
 import '../../../mock_server/mock_server.dart';
 
 /// In-app switch for the mock server's behaviour.

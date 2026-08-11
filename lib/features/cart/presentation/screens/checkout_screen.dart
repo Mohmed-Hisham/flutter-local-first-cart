@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/di/service_locator.dart';
+import '../../../../core/routes/app_router.dart';
+import '../../../../core/utils/extensions.dart';
 import '../../../../core/widgets/status_view.dart';
-import '../../../../di/injector.dart';
 import '../../../orders/presentation/cubit/orders_cubit.dart';
 import '../cubit/cart_cubit.dart';
 import '../cubit/cart_state.dart';
@@ -17,9 +19,6 @@ import '../widgets/verdict_tile.dart';
 /// dispatches the user's decision to [CartCubit], which owns the change.
 class CheckoutScreen extends StatelessWidget {
   const CheckoutScreen({super.key});
-
-  static Route<void> route() =>
-      MaterialPageRoute(builder: (_) => const CheckoutScreen());
 
   @override
   Widget build(BuildContext context) {
@@ -136,7 +135,7 @@ class _ApprovedView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = context.theme;
     final verdicts = state.validation?.verdicts ?? const [];
 
     return BlocBuilder<CartCubit, CartState>(
@@ -194,7 +193,7 @@ class _ConflictView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final theme = context.theme;
     final validation = state.validation!;
 
     return Column(
@@ -278,8 +277,7 @@ class _OrderedView extends StatelessWidget {
         _ActionBar(
           children: [
             FilledButton(
-              onPressed: () =>
-                  Navigator.of(context).popUntil((route) => route.isFirst),
+              onPressed: () => AppRouter.backToStore(context),
               child: const Text('Back to store'),
             ),
           ],
@@ -340,7 +338,7 @@ class _ActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = context.colors;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(

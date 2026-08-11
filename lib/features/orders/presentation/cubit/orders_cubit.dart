@@ -20,15 +20,15 @@ class OrdersCubit extends Cubit<OrdersState> {
   final DateTime Function() _clock;
 
   Future<void> load() async {
-    emit(state.copyWith(status: OrdersStatus.loading));
+    emit(state.copyWith(ordersState: state.ordersState.toLoading()));
     final result = await _repository.getOrders();
     result.when(
-      success: (orders) =>
-          emit(state.copyWith(status: OrdersStatus.success, orders: orders)),
+      success: (orders) => emit(
+        state.copyWith(ordersState: state.ordersState.toSuccess(orders)),
+      ),
       failure: (failure) => emit(
         state.copyWith(
-          status: OrdersStatus.failure,
-          errorMessage: failure.message,
+          ordersState: state.ordersState.toFailure(failure.message),
         ),
       ),
     );
@@ -44,21 +44,22 @@ class OrdersCubit extends Cubit<OrdersState> {
       cart: cart,
       placedAt: _clock(),
     );
+    final history = [order, ...state.orders];
+
     final result = await _repository.addOrder(order);
     result.when(
       success: (_) => emit(
-        state.copyWith(
-          status: OrdersStatus.success,
-          orders: [order, ...state.orders],
-        ),
+        state.copyWith(ordersState: state.ordersState.toSuccess(history)),
       ),
-      // The order itself succeeded; only the local history write failed, so
-      // the order is still shown for this session.
+      // The order itself succeeded; only the local history write failed. The
+      // slice therefore carries both: the order is in the list *and* an
+      // error is attached, which the screen shows as a warning above intact
+      // content rather than as a failure page.
       failure: (failure) => emit(
         state.copyWith(
-          status: OrdersStatus.success,
-          orders: [order, ...state.orders],
-          errorMessage: failure.message,
+          ordersState: state.ordersState
+              .withData(history)
+              .toFailure(failure.message),
         ),
       ),
     );

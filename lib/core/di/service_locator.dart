@@ -1,21 +1,21 @@
 import 'package:get_it/get_it.dart';
 
-import '../core/storage/local_storage.dart';
-import '../features/cart/data/cart_local_data_source.dart';
-import '../features/cart/data/cart_remote_data_source.dart';
-import '../features/cart/data/cart_repository_impl.dart';
-import '../features/cart/domain/cart_repository.dart';
-import '../features/cart/presentation/cubit/cart_cubit.dart';
-import '../features/cart/presentation/cubit/cart_validation_cubit.dart';
-import '../features/orders/data/orders_local_data_source.dart';
-import '../features/orders/data/orders_repository_impl.dart';
-import '../features/orders/domain/orders_repository.dart';
-import '../features/orders/presentation/cubit/orders_cubit.dart';
-import '../features/products/data/products_remote_data_source.dart';
-import '../features/products/data/products_repository_impl.dart';
-import '../features/products/domain/products_repository.dart';
-import '../features/products/presentation/cubit/products_cubit.dart';
-import '../mock_server/mock_server.dart';
+import '../storage/local_storage.dart';
+import '../../features/cart/data/cart_local_data_source.dart';
+import '../../features/cart/data/cart_remote_data_source.dart';
+import '../../features/cart/data/cart_repository_impl.dart';
+import '../../features/cart/domain/cart_repository.dart';
+import '../../features/cart/presentation/cubit/cart_cubit.dart';
+import '../../features/cart/presentation/cubit/cart_validation_cubit.dart';
+import '../../features/orders/data/orders_local_data_source.dart';
+import '../../features/orders/data/orders_repository_impl.dart';
+import '../../features/orders/domain/orders_repository.dart';
+import '../../features/orders/presentation/cubit/orders_cubit.dart';
+import '../../features/products/data/products_remote_data_source.dart';
+import '../../features/products/data/products_repository_impl.dart';
+import '../../features/products/domain/products_repository.dart';
+import '../../features/products/presentation/cubit/products_cubit.dart';
+import '../../mock_server/mock_server.dart';
 
 final GetIt getIt = GetIt.instance;
 

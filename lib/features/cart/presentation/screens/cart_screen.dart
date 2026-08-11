@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/routes/app_router.dart';
+import '../../../../core/utils/app_constants.dart';
+import '../../../../core/utils/extensions.dart';
+import '../../../../core/widgets/generic_state_builder.dart';
 import '../../../../core/widgets/status_view.dart';
+import '../../domain/cart.dart';
 import '../cubit/cart_cubit.dart';
 import '../cubit/cart_state.dart';
 import '../widgets/cart_feedback_listener.dart';
 import '../widgets/cart_item_tile.dart';
 import '../widgets/cart_summary.dart';
-import 'checkout_screen.dart';
+import '../widgets/set_quantity_dialog.dart';
 
 class CartScreen extends StatelessWidget {
   const CartScreen({super.key});
-
-  static Route<void> route() =>
-      MaterialPageRoute(builder: (_) => const CartScreen());
 
   @override
   Widget build(BuildContext context) {
@@ -36,24 +38,23 @@ class CartScreen extends StatelessWidget {
         ),
         body: BlocBuilder<CartCubit, CartState>(
           builder: (context, state) {
-            return switch (state.status) {
-              CartStatus.initial || CartStatus.restoring => const Center(
-                child: CircularProgressIndicator(),
-              ),
-              CartStatus.restoreFailed => StatusView(
-                icon: Icons.sd_card_alert_outlined,
-                title: 'Your saved cart could not be opened',
-                message: state.persistenceError,
-                actionLabel: 'Try again',
-                onAction: () => context.read<CartCubit>().restore(),
-              ),
-              CartStatus.ready when state.isEmpty => const StatusView(
+            return GenericStateBuilder<Cart>(
+              state: state.cartState,
+              onRetry: () => context.read<CartCubit>().restore(),
+              errorIcon: Icons.sd_card_alert_outlined,
+              errorTitle: 'Your saved cart could not be opened',
+              retryLabel: 'Try again',
+              isEmpty: (cart) => cart.isEmpty,
+              emptyBuilder: (_) => const StatusView(
                 icon: Icons.shopping_cart_outlined,
                 title: 'Your cart is empty',
                 message: 'Items you add are saved on this device.',
               ),
-              CartStatus.ready => _CartBody(state: state),
-            };
+              builder: (context, cart) => _CartBody(
+                cart: cart,
+                persistenceError: state.persistenceError,
+              ),
+            );
           },
         ),
       ),
@@ -84,24 +85,30 @@ class CartScreen extends StatelessWidget {
 }
 
 class _CartBody extends StatelessWidget {
-  const _CartBody({required this.state});
+  const _CartBody({required this.cart, this.persistenceError});
 
-  final CartState state;
+  final Cart cart;
+  final String? persistenceError;
 
   @override
   Widget build(BuildContext context) {
-    final cart = state.cart;
     final cubit = context.read<CartCubit>();
 
     return Column(
       children: [
-        if (state.persistenceError != null)
-          _PersistenceWarning(message: state.persistenceError!),
+        if (persistenceError != null)
+          _PersistenceWarning(message: persistenceError!),
         Expanded(
           child: ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+            padding: const EdgeInsets.fromLTRB(
+              AppConstants.spacingLg,
+              AppConstants.spacingMd,
+              AppConstants.spacingLg,
+              AppConstants.spacingLg,
+            ),
             itemCount: cart.items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            separatorBuilder: (_, _) =>
+                const SizedBox(height: AppConstants.spacingSm + 2),
             itemBuilder: (context, index) {
               final item = cart.items[index];
               return CartItemTile(
@@ -109,11 +116,13 @@ class _CartBody extends StatelessWidget {
                 onIncrement: () => cubit.increment(item.productId),
                 onDecrement: () => cubit.decrement(item.productId),
                 onRemove: () => cubit.remove(item.productId),
+                onEditQuantity: () =>
+                    showSetQuantityDialog(context, item: item),
               );
             },
           ),
         ),
-        _CheckoutBar(state: state),
+        _CheckoutBar(cart: cart),
       ],
     );
   }
@@ -126,15 +135,18 @@ class _PersistenceWarning extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = context.colors;
     return Container(
       width: double.infinity,
       color: scheme.errorContainer,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppConstants.spacingLg,
+        vertical: AppConstants.spacingSm + 2,
+      ),
       child: Row(
         children: [
           Icon(Icons.warning_amber_rounded, color: scheme.onErrorContainer),
-          const SizedBox(width: 10),
+          const SizedBox(width: AppConstants.spacingSm + 2),
           Expanded(
             child: Text(
               '$message Your cart still works, but it may not survive a '
@@ -149,13 +161,13 @@ class _PersistenceWarning extends StatelessWidget {
 }
 
 class _CheckoutBar extends StatelessWidget {
-  const _CheckoutBar({required this.state});
+  const _CheckoutBar({required this.cart});
 
-  final CartState state;
+  final Cart cart;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = context.colors;
     return Container(
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -168,20 +180,19 @@ class _CheckoutBar extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CartSummary(cart: state.cart),
+              CartSummary(cart: cart),
               const SizedBox(height: 14),
               FilledButton.icon(
-                onPressed: () =>
-                    Navigator.of(context).push(CheckoutScreen.route()),
+                onPressed: () => AppRouter.openCheckout(context),
                 icon: const Icon(Icons.verified_outlined),
                 label: const Text('Validate & checkout'),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: AppConstants.spacingSm - 2),
               Text(
                 'Everything above is local. The server is contacted only when '
                 'you continue.',
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                style: context.textTheme.labelSmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
               ),

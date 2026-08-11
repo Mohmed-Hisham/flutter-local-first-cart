@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/errors/failures.dart';
+import '../../../../core/state/async_state.dart';
 import '../../../products/domain/product.dart';
 import '../../domain/cart.dart';
 import '../../domain/cart_repository.dart';
@@ -32,14 +33,16 @@ class CartCubit extends Cubit<CartState> {
   /// Reads the persisted cart at startup. This is the only place the cart
   /// shows a loading state.
   Future<void> restore() async {
-    emit(state.copyWith(status: CartStatus.restoring));
+    emit(state.copyWith(cartState: state.cartState.toLoading()));
     final result = await _repository.load();
     result.when(
       success: (cart) =>
-          emit(state.copyWith(status: CartStatus.ready, cart: cart)),
+          emit(state.copyWith(cartState: state.cartState.toSuccess(cart))),
+      // A read failure leaves the slice with an error and no data, so the
+      // screen offers recovery instead of pretending the cart is empty.
       failure: (failure) => emit(
         CartState(
-          status: CartStatus.restoreFailed,
+          cartState: AsyncState<Cart>.failure(failure.message),
           persistenceError: failure.message,
         ),
       ),
@@ -91,7 +94,7 @@ class CartCubit extends Cubit<CartState> {
     if (state.cart.isEmpty) return;
     emit(
       state.copyWith(
-        cart: const Cart.empty(),
+        cartState: state.cartState.toSuccess(const Cart.empty()),
         feedback: _feedback('Cart cleared.'),
       ),
     );
@@ -132,19 +135,28 @@ class CartCubit extends Cubit<CartState> {
 
   /// Empties the cart after an order has been accepted by the server.
   Future<void> onOrderPlaced() async {
-    emit(state.copyWith(cart: const Cart.empty(), clearPersistenceError: true));
+    emit(
+      state.copyWith(
+        cartState: state.cartState.toSuccess(const Cart.empty()),
+        clearPersistenceError: true,
+      ),
+    );
     final result = await _repository.clear();
     result.when(success: (_) {}, failure: _reportPersistenceFailure);
   }
 
   /// Emit first, persist second. The emitted state is never rolled back on a
   /// storage failure — see the class doc.
+  ///
+  /// `toSuccess` rather than `withData`: after a local mutation the in-memory
+  /// cart *is* the truth, so the slice settles as valid and any earlier
+  /// restore error stops being relevant. That is what lets a user whose cart
+  /// could not be read simply start a new one.
   Future<void> _commit(Cart cart, {String? feedback}) async {
     if (cart == state.cart && feedback == null) return;
     emit(
       state.copyWith(
-        status: CartStatus.ready,
-        cart: cart,
+        cartState: state.cartState.toSuccess(cart),
         feedback: feedback == null ? null : _feedback(feedback),
         clearPersistenceError: true,
       ),

@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/di/service_locator.dart';
+import '../../../../core/routes/app_router.dart';
+import '../../../../core/utils/app_constants.dart';
+import '../../../../core/widgets/generic_state_builder.dart';
 import '../../../../core/widgets/status_view.dart';
-import '../../../../di/injector.dart';
 import '../../../cart/presentation/cubit/cart_cubit.dart';
 import '../../../cart/presentation/cubit/cart_state.dart';
 import '../../../cart/presentation/widgets/cart_badge_button.dart';
 import '../../../cart/presentation/widgets/cart_feedback_listener.dart';
 import '../../../dev_tools/presentation/server_scenario_sheet.dart';
-import '../../../orders/presentation/screens/orders_screen.dart';
+import '../../domain/product.dart';
 import '../cubit/products_cubit.dart';
 import '../cubit/products_state.dart';
 import '../widgets/product_card.dart';
-import 'product_details_screen.dart';
 
 class ProductsScreen extends StatelessWidget {
   const ProductsScreen({super.key});
@@ -38,7 +40,7 @@ class _ProductsView extends StatelessWidget {
           actions: [
             IconButton(
               tooltip: 'Order history',
-              onPressed: () => Navigator.of(context).push(OrdersScreen.route()),
+              onPressed: () => AppRouter.openOrders(context),
               icon: const Icon(Icons.receipt_long_outlined),
             ),
             IconButton(
@@ -51,24 +53,18 @@ class _ProductsView extends StatelessWidget {
         ),
         body: BlocBuilder<ProductsCubit, ProductsState>(
           builder: (context, state) {
-            return switch (state.status) {
-              ProductsStatus.initial || ProductsStatus.loading => const Center(
-                child: CircularProgressIndicator(),
+            return GenericStateBuilder<List<Product>>(
+              state: state.productsState,
+              onRetry: () => context.read<ProductsCubit>().load(),
+              errorIcon: Icons.cloud_off_rounded,
+              errorTitle: 'Could not load products',
+              isEmpty: (products) => products.isEmpty,
+              emptyBuilder: (_) => const StatusView(
+                icon: Icons.inventory_2_outlined,
+                title: 'No products available',
               ),
-              ProductsStatus.failure => StatusView(
-                icon: Icons.cloud_off_rounded,
-                title: 'Could not load products',
-                message: state.errorMessage,
-                actionLabel: 'Retry',
-                onAction: () => context.read<ProductsCubit>().load(),
-              ),
-              ProductsStatus.success when state.products.isEmpty =>
-                const StatusView(
-                  icon: Icons.inventory_2_outlined,
-                  title: 'No products available',
-                ),
-              ProductsStatus.success => _ProductList(state: state),
-            };
+              builder: (context, products) => _ProductList(products: products),
+            );
           },
         ),
       ),
@@ -77,9 +73,9 @@ class _ProductsView extends StatelessWidget {
 }
 
 class _ProductList extends StatelessWidget {
-  const _ProductList({required this.state});
+  const _ProductList({required this.products});
 
-  final ProductsState state;
+  final List<Product> products;
 
   @override
   Widget build(BuildContext context) {
@@ -89,17 +85,21 @@ class _ProductList extends StatelessWidget {
         buildWhen: (prev, next) => prev.cart != next.cart,
         builder: (context, cartState) {
           return ListView.separated(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            itemCount: state.products.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
+            padding: const EdgeInsets.fromLTRB(
+              AppConstants.spacingLg,
+              AppConstants.spacingSm,
+              AppConstants.spacingLg,
+              AppConstants.spacingXl,
+            ),
+            itemCount: products.length,
+            separatorBuilder: (_, _) =>
+                const SizedBox(height: AppConstants.spacingSm + 2),
             itemBuilder: (context, index) {
-              final product = state.products[index];
+              final product = products[index];
               return ProductCard(
                 product: product,
                 quantityInCart: cartState.cart.quantityOf(product.id),
-                onTap: () => Navigator.of(
-                  context,
-                ).push(ProductDetailsScreen.route(product)),
+                onTap: () => AppRouter.openProductDetails(context, product),
                 onAdd: () => context.read<CartCubit>().addProduct(product),
               );
             },

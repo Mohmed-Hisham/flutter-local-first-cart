@@ -9,7 +9,6 @@ import 'package:local_first_cart/features/orders/data/orders_repository_impl.dar
 import 'package:local_first_cart/features/orders/domain/order.dart';
 import 'package:local_first_cart/features/orders/domain/reorder_planner.dart';
 import 'package:local_first_cart/features/orders/presentation/cubit/orders_cubit.dart';
-import 'package:local_first_cart/features/orders/presentation/cubit/orders_state.dart';
 import 'package:local_first_cart/mock_server/mock_server.dart';
 
 import '../../support/fakes.dart';
@@ -205,7 +204,7 @@ void main() {
       final reloaded = OrdersCubit(repository);
       await reloaded.load();
 
-      expect(reloaded.state.status, OrdersStatus.success);
+      expect(reloaded.state.ordersState.isSuccess, isTrue);
       expect(reloaded.state.orders.map((o) => o.id), ['ORD-2', 'ORD-1']);
       expect(reloaded.state.orders.first.itemCount, 2);
 

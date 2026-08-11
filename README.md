@@ -55,10 +55,14 @@ comes back and says *"you have three of these, I have one, and the price went up
 Feature-first, three layers per feature, dependencies pointing one way only.
 
 ```text
-  Widgets                 no business logic, no getIt, no storage, no HTTP
-     │  events                    ▲ states
+  AppRouter               one route table, typed arguments
+     │
+     ▼
+  Widgets                 no business logic, no storage, no HTTP
+     │  events                    ▲ states rendered by GenericStateBuilder
      ▼                            │
   Cubit                    ProductsCubit · CartCubit · CartValidationCubit · OrdersCubit
+                           states composed of AsyncState<T> slices
      │                            ▲
      ▼  Result<T>                 │
   Repository                repository interface lives in domain/
@@ -73,7 +77,8 @@ Feature-first, three layers per feature, dependencies pointing one way only.
 ```
 
 Dependency rule: `presentation → domain ← data`. The domain layer imports nothing from
-Flutter, Hive, or the server. `di/` wires the graph and contains no logic.
+Flutter, Hive, or the server. `core/di/` wires the graph with `get_it` and contains no
+logic; `getIt` is resolved only where a screen is created, never deeper in the tree.
 
 ### Where each concern lives
 
@@ -216,12 +221,14 @@ later, user-initiated step — the same distinction the whole project is about.
 lib/
 ├── app/                     MaterialApp shell + theme
 ├── core/
+│   ├── di/                  get_it wiring (registrations only)
 │   ├── errors/              Failure (domain) and Exception (infrastructure) types
 │   ├── result/              Result<T> = Success<T> | FailureResult<T>
+│   ├── routes/              route names + central onGenerateRoute table
+│   ├── state/               AsyncState<T> — one async slice
 │   ├── storage/             LocalStorage interface + Hive implementation
-│   ├── utils/               money formatting (prices are integer cents everywhere)
-│   └── widgets/             shared thumbnail + empty/error view
-├── di/                      get_it wiring (registrations only)
+│   ├── utils/               money, app_constants, extensions, validators
+│   └── widgets/             GenericStateBuilder, StatusView, thumbnail
 ├── features/
 │   ├── products/            catalog browsing
 │   │   ├── domain/          Product, ProductsRepository
@@ -241,9 +248,11 @@ lib/
 
 test/
 ├── app_flow_test.dart               widget-level: instant update, restart, conflict, offline
+├── core/                            AsyncState, GenericStateBuilder, validators,
+│                                      extensions, DI registration conventions
 ├── features/cart/domain/            cart rules, reconciliation
 ├── features/cart/data/              persistence round-trip, corruption, storage errors
-├── features/cart/presentation/      CartCubit behaviour
+├── features/cart/presentation/      CartCubit behaviour, typed-quantity dialog
 ├── features/cart/validation_flow_test.dart   end-to-end against the real mock server
 └── features/orders/                 reorder planning + order history
 ```
@@ -301,7 +310,7 @@ To see the local-first behaviour in a few taps:
 ## Testing
 
 ```bash
-flutter test                                   # 85 tests
+flutter test                                   # 112 tests
 flutter test test/features/cart/domain/        # cart rules + reconciliation only
 flutter analyze                                # no issues
 ```
@@ -318,6 +327,8 @@ The suite is weighted toward business and state logic rather than widget trees:
 | Reorder | plan from catalog, current prices used, skip reasons, merge into an existing line, clamping |
 | Orders | history persisted newest-first, price snapshot frozen, corrupt records survived |
 | Widget flow | badge updates in a single frame, cart survives a restart, conflict UI, offline cart intact |
+| Core toolkit | `AsyncState` transitions preserving data, `GenericStateBuilder` precedence, quantity validation against the domain ceiling, timestamp formatting, DI singleton/factory conventions |
+| Typed quantity | prefilled field, over-stock entry rejected with the cart untouched, valid entry applied locally |
 
 ---
 
@@ -352,9 +363,33 @@ escape the data layer; cubits see `Result<T>` and users see a sentence, never a 
 `flutter run` alone, while the data-source boundary stays honest: swapping it for Dio would
 change two files and nothing above them.
 
-**No code generation.** Hive TypeAdapters and JSON serializers were skipped in favour of
-hand-written mapping — the schema is small, `build_runner` is not needed, and the mapping
-(including how corrupt records are handled) stays readable in the diff.
+**States are slices, not sealed statuses.** Each cubit state composes `AsyncState<T>`
+(loading flag, data, error) whose transitions preserve data unless it is explicitly
+replaced. The distinction is load-bearing here: a failed **read** leaves the cart slice
+with an error and no data, so the screen offers recovery; a failed **write** leaves the
+cart intact and raises a warning above it. A single sealed status could not express both,
+because it would have to blank a cart the user can still see and edit.
+
+**A `GenericStateBuilder` renders every slice.** Loading / error / empty / content is four
+branches, and the bug is always the forgotten one. Centralising them means each screen
+declares only what is specific to it — what "empty" means for its data, what retry does —
+and the precedence lives in one place: an error or a spinner takes over the screen only
+when there is no data to show. The screens now contain no state branching at all.
+
+**Validation rules restate domain limits, never copy them.** `Validators.quantity` reads
+the per-line ceiling from `Cart.maxQuantityPerLine`, so the typed-quantity field and the
+aggregate cannot drift apart. The validator exists for the error message and the early
+rejection; `Cart` remains the thing that decides what a quantity change means.
+
+**Navigation is one table.** Route names, argument types and the widget each route builds
+live in `core/routes/`, and screens push through typed helpers. Beyond consistency this
+removed real coupling: orders no longer imports the cart screen, cart no longer imports
+checkout, products no longer imports orders.
+
+**No code generation.** Hive TypeAdapters, JSON serializers and route generators were all
+skipped in favour of hand-written mapping and a hand-written route table — the schema and
+the route set are small, `build_runner` is not needed, and the mapping (including how
+corrupt records are handled) stays readable in the diff.
 
 ---
 

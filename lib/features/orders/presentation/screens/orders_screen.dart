@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/di/service_locator.dart';
+import '../../../../core/routes/app_routes.dart';
+import '../../../../core/utils/app_constants.dart';
+import '../../../../core/utils/extensions.dart';
 import '../../../../core/utils/money.dart';
+import '../../../../core/widgets/generic_state_builder.dart';
 import '../../../../core/widgets/product_thumbnail.dart';
 import '../../../../core/widgets/status_view.dart';
-import '../../../../di/injector.dart';
 import '../../../cart/presentation/cubit/cart_cubit.dart';
-import '../../../cart/presentation/screens/cart_screen.dart';
 import '../../../cart/presentation/widgets/cart_badge_button.dart';
 import '../../../cart/presentation/widgets/cart_feedback_listener.dart';
 import '../../../products/presentation/cubit/products_cubit.dart';
-import '../../../products/presentation/cubit/products_state.dart';
 import '../../domain/order.dart';
 import '../../domain/reorder_planner.dart';
 import '../cubit/orders_cubit.dart';
@@ -18,9 +20,6 @@ import '../cubit/orders_state.dart';
 
 class OrdersScreen extends StatelessWidget {
   const OrdersScreen({super.key});
-
-  static Route<void> route() =>
-      MaterialPageRoute(builder: (_) => const OrdersScreen());
 
   @override
   Widget build(BuildContext context) {
@@ -46,35 +45,100 @@ class _OrdersView extends StatelessWidget {
         ),
         body: BlocBuilder<OrdersCubit, OrdersState>(
           builder: (context, state) {
-            return switch (state.status) {
-              OrdersStatus.initial || OrdersStatus.loading => const Center(
-                child: CircularProgressIndicator(),
+            return GenericStateBuilder<List<Order>>(
+              state: state.ordersState,
+              onRetry: () => context.read<OrdersCubit>().load(),
+              errorIcon: Icons.sd_card_alert_outlined,
+              errorTitle: 'Could not read your order history',
+              isEmpty: (orders) => orders.isEmpty,
+              emptyBuilder: (_) => const StatusView(
+                icon: Icons.receipt_long_outlined,
+                title: 'No orders yet',
+                message:
+                    'Place an order and it will appear here, ready to '
+                    'reorder into your local cart.',
               ),
-              OrdersStatus.failure => StatusView(
-                icon: Icons.sd_card_alert_outlined,
-                title: 'Could not read your order history',
-                message: state.errorMessage,
-                actionLabel: 'Retry',
-                onAction: () => context.read<OrdersCubit>().load(),
+              builder: (context, orders) => _OrderList(
+                orders: orders,
+                // An error alongside data means the order was placed but the
+                // local history write failed — a warning above intact
+                // content, not a failure page.
+                warning: state.ordersState.error,
               ),
-              OrdersStatus.success when state.orders.isEmpty =>
-                const StatusView(
-                  icon: Icons.receipt_long_outlined,
-                  title: 'No orders yet',
-                  message:
-                      'Place an order and it will appear here, ready to '
-                      'reorder into your local cart.',
-                ),
-              OrdersStatus.success => ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                itemCount: state.orders.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, index) =>
-                    _OrderCard(order: state.orders[index]),
-              ),
-            };
+            );
           },
         ),
+      ),
+    );
+  }
+}
+
+class _OrderList extends StatelessWidget {
+  const _OrderList({required this.orders, this.warning});
+
+  final List<Order> orders;
+
+  /// Non-null when history is readable but the last write failed.
+  final String? warning;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        if (warning != null) _HistoryWarning(message: warning!),
+        Expanded(
+          child: ListView.separated(
+            padding: const EdgeInsets.fromLTRB(
+              AppConstants.spacingLg,
+              AppConstants.spacingMd,
+              AppConstants.spacingLg,
+              AppConstants.spacingXl,
+            ),
+            itemCount: orders.length,
+            separatorBuilder: (_, _) =>
+                const SizedBox(height: AppConstants.spacingSm + 2),
+            itemBuilder: (context, index) => _OrderCard(order: orders[index]),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Shown when the order exists but could not be written to local history:
+/// the list is still correct for this session, so the screen warns instead
+/// of replacing content with an error.
+class _HistoryWarning extends StatelessWidget {
+  const _HistoryWarning({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      color: context.colors.tertiaryContainer,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppConstants.spacingLg,
+        vertical: AppConstants.spacingSm + 2,
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.sd_card_alert_outlined,
+            size: 18,
+            color: context.colors.onTertiaryContainer,
+          ),
+          const SizedBox(width: AppConstants.spacingSm),
+          Expanded(
+            child: Text(
+              'Saved for this session only: $message',
+              style: context.textTheme.bodySmall?.copyWith(
+                color: context.colors.onTertiaryContainer,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -107,7 +171,7 @@ class _OrderCard extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Text(
-              '${_formatDate(order.placedAt)} · ${order.itemCount} item'
+              '${order.placedAt.orderTimestamp} · ${order.itemCount} item'
               '${order.itemCount == 1 ? '' : 's'}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -159,7 +223,7 @@ class _OrderCard extends StatelessWidget {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
 
-    if (catalog.status != ProductsStatus.success) {
+    if (!catalog.isLoaded) {
       messenger.showSnackBar(
         const SnackBar(
           content: Text(
@@ -187,7 +251,7 @@ class _OrderCard extends StatelessWidget {
       await _showSkippedSheet(context, plan);
       if (!context.mounted) return;
     }
-    navigator.push(CartScreen.route());
+    navigator.pushNamed<void>(AppRoutes.cart);
   }
 
   Future<void> _showSkippedSheet(BuildContext context, ReorderPlan plan) {
@@ -242,14 +306,5 @@ class _OrderCard extends StatelessWidget {
         );
       },
     );
-  }
-
-  String _formatDate(DateTime date) {
-    final local = date.toLocal();
-    final month = local.month.toString().padLeft(2, '0');
-    final day = local.day.toString().padLeft(2, '0');
-    final hour = local.hour.toString().padLeft(2, '0');
-    final minute = local.minute.toString().padLeft(2, '0');
-    return '${local.year}-$month-$day $hour:$minute';
   }
 }

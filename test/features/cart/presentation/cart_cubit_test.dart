@@ -6,7 +6,6 @@ import 'package:local_first_cart/features/cart/domain/cart.dart';
 import 'package:local_first_cart/features/cart/domain/cart_validation.dart';
 import 'package:local_first_cart/features/cart/domain/product_quantity.dart';
 import 'package:local_first_cart/features/cart/presentation/cubit/cart_cubit.dart';
-import 'package:local_first_cart/features/cart/presentation/cubit/cart_state.dart';
 import 'package:local_first_cart/mock_server/mock_server.dart';
 
 import '../../../support/fakes.dart';
@@ -38,7 +37,7 @@ void main() {
       final restarted = buildCubit();
       await restarted.restore();
 
-      expect(restarted.state.status, CartStatus.ready);
+      expect(restarted.state.cartState.isSuccess, isTrue);
       expect(restarted.state.cart.quantityOf('p1'), 2);
       await restarted.close();
     });
@@ -46,7 +45,7 @@ void main() {
     test('an empty store restores an empty, ready cart', () async {
       await cubit.restore();
 
-      expect(cubit.state.status, CartStatus.ready);
+      expect(cubit.state.cartState.isSuccess, isTrue);
       expect(cubit.state.isEmpty, isTrue);
     });
 
@@ -55,7 +54,7 @@ void main() {
 
       await cubit.restore();
 
-      expect(cubit.state.status, CartStatus.restoreFailed);
+      expect(cubit.state.restoreFailed, isTrue);
       expect(cubit.state.persistenceError, isNotNull);
     });
   });

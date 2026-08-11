@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../di/injector.dart';
+import '../core/di/service_locator.dart';
+import '../core/routes/app_router.dart';
+import '../core/routes/app_routes.dart';
 import '../features/cart/presentation/cubit/cart_cubit.dart';
 import '../features/orders/presentation/cubit/orders_cubit.dart';
-import '../features/products/presentation/screens/products_screen.dart';
 import 'theme.dart';
 
 /// App shell.
@@ -26,7 +27,8 @@ class LocalFirstCartApp extends StatelessWidget {
         title: 'Local-First Cart',
         debugShowCheckedModeBanner: false,
         theme: buildAppTheme(),
-        home: const ProductsScreen(),
+        initialRoute: AppRoutes.products,
+        onGenerateRoute: AppRouter.onGenerateRoute,
       ),
     );
   }

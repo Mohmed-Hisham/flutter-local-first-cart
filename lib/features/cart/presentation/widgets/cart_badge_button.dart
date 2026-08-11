@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../cubit/cart_cubit.dart';
 import '../cubit/cart_state.dart';
-import '../screens/cart_screen.dart';
+import '../../../../core/routes/app_router.dart';
 
 /// App-bar cart button. Rebuilds only on quantity changes — the visible proof
 /// that a local cart mutation reaches the UI on the same frame, with no
@@ -20,7 +20,7 @@ class CartBadgeButton extends StatelessWidget {
         final count = state.cart.totalQuantity;
         return IconButton(
           tooltip: 'Cart',
-          onPressed: () => Navigator.of(context).push(CartScreen.route()),
+          onPressed: () => AppRouter.openCart(context),
           icon: Badge(
             isLabelVisible: count > 0,
             label: Text('$count'),

@@ -1,36 +1,24 @@
 import 'package:equatable/equatable.dart';
 
+import '../../../../core/state/async_state.dart';
 import '../../domain/order.dart';
-
-enum OrdersStatus { initial, loading, success, failure }
 
 class OrdersState extends Equatable {
   const OrdersState({
-    this.status = OrdersStatus.initial,
-    this.orders = const [],
-    this.errorMessage,
+    this.ordersState = const AsyncState<List<Order>>.initial(),
   });
 
-  final OrdersStatus status;
-
   /// Newest first.
-  final List<Order> orders;
-  final String? errorMessage;
+  final AsyncState<List<Order>> ordersState;
 
-  bool get isEmpty => status == OrdersStatus.success && orders.isEmpty;
+  List<Order> get orders => ordersState.data ?? const [];
 
-  OrdersState copyWith({
-    OrdersStatus? status,
-    List<Order>? orders,
-    String? errorMessage,
-  }) {
-    return OrdersState(
-      status: status ?? this.status,
-      orders: orders ?? this.orders,
-      errorMessage: errorMessage,
-    );
+  bool get isEmpty => ordersState.isSuccess && orders.isEmpty;
+
+  OrdersState copyWith({AsyncState<List<Order>>? ordersState}) {
+    return OrdersState(ordersState: ordersState ?? this.ordersState);
   }
 
   @override
-  List<Object?> get props => [status, orders, errorMessage];
+  List<Object?> get props => [ordersState];
 }

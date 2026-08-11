@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:local_first_cart/app/app.dart';
 import 'package:local_first_cart/core/storage/local_storage.dart';
-import 'package:local_first_cart/di/injector.dart';
+import 'package:local_first_cart/core/di/service_locator.dart';
 import 'package:local_first_cart/mock_server/mock_server.dart';
 
 import 'support/fakes.dart';

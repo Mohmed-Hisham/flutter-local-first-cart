@@ -13,9 +13,6 @@ import '../../domain/product.dart';
 class ProductDetailsScreen extends StatefulWidget {
   const ProductDetailsScreen({super.key, required this.product});
 
-  static Route<void> route(Product product) =>
-      MaterialPageRoute(builder: (_) => ProductDetailsScreen(product: product));
-
   final Product product;
 
   @override
