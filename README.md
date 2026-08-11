@@ -46,7 +46,7 @@ comes back and says *"you have three of these, I have one, and the price went up
 - **Cubit state management** — three focused cubits, no god object
 - **Repository pattern** — the UI cannot tell Hive from HTTP
 - **Feature-first clean architecture** — domain / data / presentation, one-way dependencies
-- **85 tests** covering cart rules, persistence, validation, reconciliation, and reorder
+- **112 tests** covering cart rules, persistence, validation, reconciliation, reorder, and the shared core toolkit
 
 ---
 
@@ -288,7 +288,7 @@ exactly what makes the next validation show a diff.
 Requires Flutter 3.35+ (developed on 3.44, Dart 3.11).
 
 ```bash
-git clone <your-fork-url>
+git clone https://github.com/Mohmed-Hisham/flutter-local-first-cart.git
 cd flutter-local-first-cart
 flutter pub get
 flutter run
